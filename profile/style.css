@@ -713,14 +713,47 @@
 }
 
 .weight-card {
-  color: inherit;
-  text-decoration: none;
-  cursor: pointer;
   gap: 10px;
 }
 
-.weight-card:active {
+.weight-card__open {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  color: inherit;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.weight-card__open:active {
   transform: scale(0.99);
+}
+
+.weight-card__error {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px;
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--text-secondary);
+}
+
+.weight-retry {
+  border: none;
+  background: transparent;
+  padding: 0;
+  color: var(--accent-color);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.weight-retry:disabled {
+  opacity: 0.6;
+  cursor: default;
 }
 
 .weight-card__head {
