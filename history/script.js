@@ -9,6 +9,11 @@ window.addEventListener('pageshow', (event) => {
   }
 });
 
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState !== 'visible') return;
+  refreshPendingAnalyzeDays();
+});
+
 function applyTheme(themeParams = {}, colorScheme = tg?.colorScheme) {
   const root = document.documentElement;
   const isLight = colorScheme === 'light';
@@ -47,6 +52,7 @@ const API_BASE_URL = window.CaloriesMiniAppConfig.apiBaseUrl;
 const historyState = {
   days: [],
   dayDetails: new Map(),
+  pendingAnalyzeDayIds: new Set(),
   selectedDayId: null,
   loadingDayId: null,
   isFetchingDays: false,
@@ -79,6 +85,7 @@ const defaultLocalization = {
   selectDayFirst: 'Select a day first',
   invalidMealText: 'Enter a meal description',
   addMealAnalyzeError: 'Failed to send meal',
+  mealAnalyzePending: 'The breakdown will arrive in the chat',
   invalidMealAnalyzeData: 'Invalid data',
   userNotFound: 'Unable to identify the user',
   httpErrorStatus: 'Error {status}',
@@ -342,6 +349,43 @@ function createTimeFormatter(timeZone) {
   }
 }
 
+const ADD_MODAL_KEYBOARD_MIN_PX = 48;
+
+function readAddModalKeyboardInset() {
+  const viewport = window.visualViewport;
+  if (!viewport) return 0;
+  const covered = window.innerHeight - viewport.height - viewport.offsetTop;
+  if (!Number.isFinite(covered) || covered < ADD_MODAL_KEYBOARD_MIN_PX) return 0;
+  return Math.round(covered);
+}
+
+function syncAddModalKeyboard() {
+  if (!addModal || addModal.hidden) return;
+  addModal.style.setProperty('--add-modal-keyboard', `${readAddModalKeyboardInset()}px`);
+}
+
+function resetAddModalKeyboard() {
+  addModal?.style.removeProperty('--add-modal-keyboard');
+}
+
+function watchAddModalKeyboard() {
+  unwatchAddModalKeyboard();
+  const viewport = window.visualViewport;
+  if (!viewport) return;
+  viewport.addEventListener('resize', syncAddModalKeyboard);
+  viewport.addEventListener('scroll', syncAddModalKeyboard);
+  syncAddModalKeyboard();
+}
+
+function unwatchAddModalKeyboard() {
+  const viewport = window.visualViewport;
+  if (viewport) {
+    viewport.removeEventListener('resize', syncAddModalKeyboard);
+    viewport.removeEventListener('scroll', syncAddModalKeyboard);
+  }
+  resetAddModalKeyboard();
+}
+
 function setupAddCaloriesModal() {
   if (!addModal || !addModalForm || !mealDescriptionInput || !addModalSubmitButton || !addModalCancelButton) {
     return;
@@ -389,6 +433,7 @@ function openAddModal() {
   hideAddModalError();
   setAddModalBusy(false);
   updateAddModalInfo(dayId);
+  watchAddModalKeyboard();
 
   window.setTimeout(() => {
     mealDescriptionInput.focus();
@@ -413,6 +458,7 @@ function closeAddModal({ force = false } = {}) {
 
   document.body.classList.remove('modal-open');
   document.removeEventListener('keydown', handleAddModalKeydown, true);
+  unwatchAddModalKeyboard();
 
   addModalForm?.reset();
   hideAddModalError();
@@ -565,15 +611,27 @@ async function submitMealDescriptionForDay(dayId, mealText) {
 
   await sendMealAnalyzeRequest(dayId, mealText);
 
-  historyState.dayDetails.delete(dayId);
-  historyState.loadingDayId = dayId;
-  historyState.fetchDayError = null;
-
-  renderDaySelector();
+  historyState.pendingAnalyzeDayIds.add(dayId);
   renderMeals();
+}
 
-  ensureDayDetails(dayId).catch((error) => {
-    console.error('Failed to refresh day after meal analyze request', error);
+function refreshPendingAnalyzeDays() {
+  if (historyState.pendingAnalyzeDayIds.size === 0) return;
+
+  const pendingDays = Array.from(historyState.pendingAnalyzeDayIds);
+  pendingDays.forEach((dayId) => {
+    historyState.dayDetails.delete(dayId);
+    historyState.pendingAnalyzeDayIds.delete(dayId);
+  });
+
+  const selected = historyState.selectedDayId;
+  if (!selected || !pendingDays.includes(selected)) {
+    renderMeals();
+    return;
+  }
+
+  ensureDayDetails(selected).catch((error) => {
+    console.error('Failed to refresh day after returning to the mini app', error);
   });
 }
 
@@ -819,7 +877,7 @@ function renderMeals() {
     return;
   }
 
-  if (historyState.fetchDayError && !historyState.dayDetails.has(dayId)) {
+  if (historyState.fetchDayError && !historyState.dayDetails.has(dayId) && !historyState.pendingAnalyzeDayIds.has(dayId)) {
     setSummaryFromTotals(getSummaryFromDayList(dayId));
     renderMealsStatus(historyState.fetchDayError, 'meals__status');
     return;
@@ -829,7 +887,7 @@ function renderMeals() {
 
   if (!day) {
     setSummaryFromTotals(getSummaryFromDayList(dayId));
-    renderMealsStatus(i18n.mealsNoData);
+    renderMealsStatus(historyState.pendingAnalyzeDayIds.has(dayId) ? i18n.mealAnalyzePending : i18n.mealsNoData);
     return;
   }
 
@@ -862,6 +920,7 @@ function renderMeals() {
   mealsList.append(addMealButton);
 
   if (!day.meals.length) {
+    appendPendingAnalyzeLine(dayId);
     maybeShowSwipeHint();
     return;
   }
@@ -906,7 +965,13 @@ function renderMeals() {
       setupSwipeInteraction(mealNode, () => deleteMeal(day.date, meal.mealId));
     });
 
+  appendPendingAnalyzeLine(dayId);
   maybeShowSwipeHint();
+}
+
+function appendPendingAnalyzeLine(dayId) {
+  if (!historyState.pendingAnalyzeDayIds.has(dayId)) return;
+  renderMealsStatus(i18n.mealAnalyzePending, 'meals__status');
 }
 
 function maybeShowSwipeHint() {

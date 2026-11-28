@@ -50,6 +50,8 @@ const WEIGHT_SOURCE = 'profile_weight';
 const WEIGHT_SPARK_HEIGHT = 48;
 const SVG_NS = 'http://www.w3.org/2000/svg';
 let weightRequest = null;
+let weightHasNorm = false;
+let weightLoadToken = 0;
 
 // ── строки (9 локалей бота) ───────────────────────────────────────
 const translations = {
@@ -105,7 +107,9 @@ const translations = {
     weightTrend: '{v} кг в неделю',
     weightHint: 'График появится после следующего замера.',
     weightEmpty: 'Отметьте вес — здесь появится график.',
-    weightChartLabel: 'График веса'
+    weightChartLabel: 'График веса',
+    weightLoadError: 'Не удалось загрузить вес.',
+    weightRetry: 'Повторить'
   },
   en: {
     pageTitle: 'Profile',
@@ -159,7 +163,9 @@ const translations = {
     weightTrend: '{v} kg per week',
     weightHint: 'The chart will appear after your next weigh-in.',
     weightEmpty: 'Log your weight to see the chart here.',
-    weightChartLabel: 'Weight chart'
+    weightChartLabel: 'Weight chart',
+    weightLoadError: "Couldn't load weight.",
+    weightRetry: 'Retry'
   },
   ar: {
     pageTitle: 'الملف الشخصي',
@@ -215,7 +221,9 @@ const translations = {
     weightTrend: '{v} كغ في الأسبوع',
     weightHint: 'سيظهر الرسم البياني بعد القياس التالي.',
     weightEmpty: 'سجّل وزنك ليظهر الرسم البياني هنا.',
-    weightChartLabel: 'مخطط الوزن'
+    weightChartLabel: 'مخطط الوزن',
+    weightLoadError: 'تعذّر تحميل الوزن.',
+    weightRetry: 'إعادة المحاولة'
   },
   de: {
     pageTitle: 'Profil',
@@ -268,7 +276,9 @@ const translations = {
     weightTrend: '{v} kg pro Woche',
     weightHint: 'Das Diagramm erscheint nach der nächsten Messung.',
     weightEmpty: 'Trag dein Gewicht ein – hier erscheint dann das Diagramm.',
-    weightChartLabel: 'Gewichtsverlauf'
+    weightChartLabel: 'Gewichtsverlauf',
+    weightLoadError: 'Gewicht konnte nicht geladen werden.',
+    weightRetry: 'Erneut versuchen'
   },
   es: {
     pageTitle: 'Perfil',
@@ -321,7 +331,9 @@ const translations = {
     weightTrend: '{v} kg por semana',
     weightHint: 'El gráfico aparecerá tras tu próximo registro.',
     weightEmpty: 'Registra tu peso para ver aquí el gráfico.',
-    weightChartLabel: 'Gráfico de peso'
+    weightChartLabel: 'Gráfico de peso',
+    weightLoadError: 'No se pudo cargar el peso.',
+    weightRetry: 'Reintentar'
   },
   fr: {
     pageTitle: 'Profil',
@@ -374,7 +386,9 @@ const translations = {
     weightTrend: '{v} kg par semaine',
     weightHint: 'Le graphique apparaîtra après la prochaine pesée.',
     weightEmpty: 'Indique ton poids pour voir le graphique ici.',
-    weightChartLabel: 'Courbe de poids'
+    weightChartLabel: 'Courbe de poids',
+    weightLoadError: 'Impossible de charger le poids.',
+    weightRetry: 'Réessayer'
   },
   tr: {
     pageTitle: 'Profil',
@@ -427,7 +441,9 @@ const translations = {
     weightTrend: 'haftada {v} kg',
     weightHint: 'Grafik bir sonraki ölçümden sonra görünecek.',
     weightEmpty: 'Kilonu gir, grafik burada görünecek.',
-    weightChartLabel: 'Kilo grafiği'
+    weightChartLabel: 'Kilo grafiği',
+    weightLoadError: 'Kilo yüklenemedi.',
+    weightRetry: 'Yeniden dene'
   },
   uk: {
     pageTitle: 'Профіль',
@@ -481,7 +497,9 @@ const translations = {
     weightTrend: '{v} кг на тиждень',
     weightHint: 'Графік з’явиться після наступного виміру.',
     weightEmpty: 'Відмітьте вагу — тут з’явиться графік.',
-    weightChartLabel: 'Графік ваги'
+    weightChartLabel: 'Графік ваги',
+    weightLoadError: 'Не вдалося завантажити вагу.',
+    weightRetry: 'Повторити'
   },
   uz: {
     pageTitle: 'Profil',
@@ -534,7 +552,9 @@ const translations = {
     weightTrend: 'haftasiga {v} kg',
     weightHint: 'Grafik keyingi oʻlchovdan soʻng paydo boʻladi.',
     weightEmpty: 'Vazningizni kiriting — grafik shu yerda paydo boʻladi.',
-    weightChartLabel: 'Vazn grafigi'
+    weightChartLabel: 'Vazn grafigi',
+    weightLoadError: 'Vaznni yuklab boʻlmadi.',
+    weightRetry: 'Qayta urinish'
   }
 };
 
@@ -589,11 +609,15 @@ const els = {
   notificationsValue: document.getElementById('notifications-value'),
   languageValue: document.getElementById('language-value'),
   weightCard: document.getElementById('weight-card'),
+  weightOpen: document.getElementById('weight-open'),
   weightBody: document.getElementById('weight-body'),
   weightValue: document.getElementById('weight-value'),
   weightTrend: document.getElementById('weight-trend'),
   weightSpark: document.getElementById('weight-spark'),
-  weightHint: document.getElementById('weight-hint')
+  weightHint: document.getElementById('weight-hint'),
+  weightError: document.getElementById('weight-error'),
+  weightErrorText: document.getElementById('weight-error-text'),
+  weightRetry: document.getElementById('weight-retry')
 };
 
 const PREFERENCE_DEFS = [
@@ -851,17 +875,45 @@ function buildWeightSpark(points, width) {
   return svg;
 }
 
-function renderWeight(raw, hasNorm) {
+function weightCardHref(hasNorm) {
+  return withLang(hasNorm ? `../bmr/index.html?mode=edit&source=${WEIGHT_SOURCE}` : `../bmr/?source=${WEIGHT_SOURCE}`);
+}
+
+function hideWeightError() {
+  if (els.weightError) els.weightError.hidden = true;
+  if (els.weightRetry) els.weightRetry.disabled = false;
+}
+
+function showWeightError(hasNorm) {
   const s = t();
-  const data = raw ? normalizeWeight(raw) : null;
+  els.weightOpen?.setAttribute('href', weightCardHref(hasNorm));
+  els.weightCard.hidden = false;
+  els.weightBody.hidden = true;
+  els.weightSpark.textContent = '';
+  els.weightSpark.hidden = true;
+  els.weightHint.hidden = true;
+  if (els.weightErrorText) els.weightErrorText.textContent = s.weightLoadError;
+  if (els.weightRetry) {
+    els.weightRetry.textContent = s.weightRetry;
+    els.weightRetry.disabled = false;
+  }
+  if (els.weightError) els.weightError.hidden = false;
+}
+
+function renderWeight(result, hasNorm) {
+  if (!result || result.ok === false) {
+    showWeightError(hasNorm);
+    return;
+  }
+
+  hideWeightError();
+  const s = t();
+  const data = result.raw ? normalizeWeight(result.raw) : null;
   if (!data || (!data.points.length && !hasNorm)) {
     els.weightCard.hidden = true;
     return;
   }
-  els.weightCard.setAttribute(
-    'href',
-    withLang(hasNorm ? `../bmr/index.html?mode=edit&source=${WEIGHT_SOURCE}` : `../bmr/?source=${WEIGHT_SOURCE}`)
-  );
+  els.weightOpen?.setAttribute('href', weightCardHref(hasNorm));
   els.weightCard.hidden = false;
   els.weightSpark.textContent = '';
 
@@ -905,9 +957,10 @@ function loadWeight() {
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
       return response.json();
     })
+    .then((raw) => ({ ok: true, raw }))
     .catch((error) => {
       console.warn('Failed to load weight', error);
-      return null;
+      return { ok: false };
     })
     .finally(() => window.clearTimeout(timeout));
 }
@@ -1092,8 +1145,12 @@ function render(profile) {
   renderMisc(profile?.locale);
   els.status.hidden = true;
   els.body.hidden = false;
-  const hasNorm = Number.isFinite(Number(profile?.norm?.tdee));
-  weightRequest.then((raw) => renderWeight(raw, hasNorm));
+  weightHasNorm = Number.isFinite(Number(profile?.norm?.tdee));
+  const token = ++weightLoadToken;
+  weightRequest.then((result) => {
+    if (token !== weightLoadToken) return;
+    renderWeight(result, weightHasNorm);
+  });
   // Событие оставляем для возможных модулей-карточек Профиля: полный профиль +
   // резолвнутая локаль, чтобы карточка переводилась тем же языком.
   document.dispatchEvent(
@@ -1152,5 +1209,17 @@ applyNavLang();
 setupNavClickInterception();
 setupPremiumCta();
 setSubtitle();
+function retryLoadWeight() {
+  if (!els.weightRetry || els.weightRetry.disabled) return;
+  els.weightRetry.disabled = true;
+  const token = ++weightLoadToken;
+  weightRequest = loadWeight();
+  weightRequest.then((result) => {
+    if (token !== weightLoadToken) return;
+    renderWeight(result, weightHasNorm);
+  });
+}
+
+els.weightRetry?.addEventListener('click', retryLoadWeight);
 weightRequest = loadWeight();
 loadProfile();

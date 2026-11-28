@@ -441,6 +441,10 @@ body {
   transform: translateY(0);
 }
 
+.modal.add-modal .modal__dialog {
+  margin-bottom: var(--add-modal-keyboard, 0px);
+}
+
 .modal__title {
   margin: 0;
   font-size: 18px;
