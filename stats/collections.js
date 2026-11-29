@@ -542,6 +542,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   const goalsVerdictsCache = {};
   let goalsRequestSeq = 0;
+  let goalsShownHtml = '';
   const GOALS_MAX_CHUNK_DAYS = 92;
 
   function formatDateKey(date) {
@@ -629,10 +630,45 @@ document.addEventListener('DOMContentLoaded', () => {
     return days;
   }
 
-  function renderGoalsCardHtml(days) {
+  function paintGoals(html) {
     const container = document.getElementById('goals-collection-card');
     if (!container) return;
-    container.innerHTML = buildGoalsBlock(days);
+    container.innerHTML = html;
+  }
+
+  function goalsErrorHtml() {
+    const loc = (typeof window !== 'undefined' && window.localization) || {};
+    const message = loc.goalsLoadError || loc.loadingError || 'Error';
+    const retry = loc.retryButton || 'Retry';
+    const title = loc.goalsCardTitle || '';
+    return `
+      <div class="collection-card goals-completion-block">
+        <div class="collection-header">
+          ${createFireIcon()}
+          <span class="collection-title">${title}</span>
+        </div>
+        <p class="goals-error-text">${message}</p>
+        <button type="button" class="goals-retry">${retry}</button>
+      </div>
+    `;
+  }
+
+  function bindGoalsRetry(period) {
+    const button = document.querySelector('#goals-collection-card .goals-retry');
+    if (!button) return;
+    button.addEventListener('click', () => loadGoalsCard(period));
+  }
+
+  function renderGoalsCardHtml(days) {
+    const html = buildGoalsBlock(days);
+    goalsShownHtml = html;
+    paintGoals(html);
+  }
+
+  function showGoalsError(period) {
+    const html = goalsShownHtml ? `${goalsShownHtml}${goalsErrorHtml()}` : goalsErrorHtml();
+    paintGoals(html);
+    bindGoalsRetry(period);
   }
 
   function loadGoalsCard(period) {
@@ -643,6 +679,11 @@ document.addEventListener('DOMContentLoaded', () => {
       return;
     }
 
+    const container = document.getElementById('goals-collection-card');
+    if (container && !container.innerHTML.trim() && goalsShownHtml) {
+      container.innerHTML = goalsShownHtml;
+    }
+
     fetchGoalsVerdicts(period)
       .then(days => {
         goalsVerdictsCache[period] = days;
@@ -651,6 +692,8 @@ document.addEventListener('DOMContentLoaded', () => {
       })
       .catch(error => {
         console.log('Не удалось получить вердикты целей:', error);
+        if (requestId !== goalsRequestSeq) return;
+        showGoalsError(period);
       });
   }
 

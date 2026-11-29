@@ -62,6 +62,7 @@
       textMaxGoalStreak: "Макс. серия: {value} {unit}.",
 
       goalsCardTitle: "Выполнение целей",
+      goalsLoadError: "Не удалось загрузить цели",
       goalsMetricCalories: "Калории",
       goalsMetricProtein: "Белки",
       goalsMetricFat: "Жиры",
@@ -122,6 +123,7 @@
       textMaxGoalStreak: "Max goal streak: {value} {unit}.",
 
       goalsCardTitle: "Goal Completion",
+      goalsLoadError: "Couldn't load goals",
       goalsMetricCalories: "Calories",
       goalsMetricProtein: "Protein",
       goalsMetricFat: "Fat",
@@ -180,6 +182,7 @@
       textMaxGoalStreak: "أطول سلسلة: {value} {unit}.",
 
       goalsCardTitle: "Goal Completion",
+      goalsLoadError: "Couldn't load goals",
       goalsMetricCalories: "Calories",
       goalsMetricProtein: "Protein",
       goalsMetricFat: "Fat",
@@ -239,6 +242,7 @@
       textMaxGoalStreak: "Beste Serie: {value} {unit}.",
 
       goalsCardTitle: "Goal Completion",
+      goalsLoadError: "Couldn't load goals",
       goalsMetricCalories: "Calories",
       goalsMetricProtein: "Protein",
       goalsMetricFat: "Fat",
@@ -298,6 +302,7 @@
       textMaxGoalStreak: "Racha máxima: {value} {unit}.",
 
       goalsCardTitle: "Goal Completion",
+      goalsLoadError: "Couldn't load goals",
       goalsMetricCalories: "Calories",
       goalsMetricProtein: "Protein",
       goalsMetricFat: "Fat",
@@ -357,6 +362,7 @@
       textMaxGoalStreak: "Meilleure série : {value} {unit}.",
 
       goalsCardTitle: "Goal Completion",
+      goalsLoadError: "Couldn't load goals",
       goalsMetricCalories: "Calories",
       goalsMetricProtein: "Protein",
       goalsMetricFat: "Fat",
@@ -415,6 +421,7 @@
       textMaxGoalStreak: "En uzun seri: {value} {unit}.",
 
       goalsCardTitle: "Goal Completion",
+      goalsLoadError: "Couldn't load goals",
       goalsMetricCalories: "Calories",
       goalsMetricProtein: "Protein",
       goalsMetricFat: "Fat",
@@ -474,6 +481,7 @@
       textMaxGoalStreak: "Eng yaxshi natija: maqsadga ketma-ket {value} {unit} erishdingiz.",
 
       goalsCardTitle: "Maqsadga erishish",
+      goalsLoadError: "Maqsadlarni yuklab boʻlmadi",
       goalsMetricCalories: "Kaloriya",
       goalsMetricProtein: "Oqsil",
       goalsMetricFat: "Yogʻ",
@@ -532,6 +540,7 @@
       textMaxGoalStreak: "Макс. серія: {value} {unit}.",
 
       goalsCardTitle: "Goal Completion",
+      goalsLoadError: "Couldn't load goals",
       goalsMetricCalories: "Calories",
       goalsMetricProtein: "Protein",
       goalsMetricFat: "Fat",
