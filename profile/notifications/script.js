@@ -202,6 +202,12 @@ function showError() {
   els.body.hidden = true;
 }
 
+function notificationOpenSource() {
+  const fromQuery = new URLSearchParams(window.location.search || '').get('src');
+  if (fromQuery) return fromQuery;
+  return 'notifications';
+}
+
 async function loadProfile() {
   const controller = new AbortController();
   const timeout = window.setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
@@ -214,7 +220,7 @@ async function loadProfile() {
         Accept: 'application/json'
       },
       mode: 'cors',
-      body: JSON.stringify({ initData: getInitDataString() }),
+      body: JSON.stringify({ initData: getInitDataString(), src: notificationOpenSource() }),
       signal: controller.signal
     });
 

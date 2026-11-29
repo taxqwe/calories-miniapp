@@ -5,22 +5,11 @@
    ───────────────────────────────────────────────────────────── */
 
 :root {
-  color-scheme: light dark;
-  --bg-color: #1c1c1e;
-  --card-bg: #2c2c2e;
   --card-elevated-bg: rgba(255, 255, 255, 0.05);
-  --text-color: #ffffff;
-  --text-secondary: #a0a0a0;
-  --accent-color: #ff6422;
-  --accent-contrast: #ffffff;
   --accent-soft: rgba(255, 100, 34, 0.16);
   --accent-border: rgba(255, 100, 34, 0.25);
-  --separator-color: rgba(255, 255, 255, 0.08);
-  --border-color: rgba(255, 255, 255, 0.06);
-  --destructive-color: #ff5c5c;
   --success-color: #4caf50;
   --track-color: #48484a;
-  --shadow-soft: 0 6px 16px rgba(0, 0, 0, 0.18);
   --inset: 16px;
   --gap: 14px;
 }

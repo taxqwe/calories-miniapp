@@ -60,7 +60,8 @@ const historyState = {
   fetchDayError: null,
   currentDayRequestToken: null,
   initialDayId: null,
-  swipeHintPlayed: false
+  swipeHintPlayed: false,
+  renderedDayCount: 21
 };
 
 const defaultLocalization = {
@@ -182,6 +183,17 @@ function getCurrentDateString() {
   }
 }
 
+function historyOpenSource() {
+  try {
+    if (document.referrer && new URL(document.referrer).origin === window.location.origin) {
+      return 'in_app';
+    }
+  } catch (error) {
+    // ignore malformed referrer
+  }
+  return new URLSearchParams(window.location.search).get('src');
+}
+
 function getInitDataString() {
   return tg?.initData || window.Telegram?.WebApp?.initData || '';
 }
@@ -255,6 +267,7 @@ let navStateFrame = null;
 let suppressNextDayCardClick = false;
 let suppressClickResetTimer = null;
 const DAY_SELECTOR_TOUCH_DRAG_THRESHOLD = 24;
+const DAY_WINDOW = 21;
 let swipeHintTimeoutId = null;
 
 let addModalPreviousFocus = null;
@@ -732,7 +745,28 @@ const MACRO_CALORIES = {
   carbs: 4
 };
 
+function sortedHistoryDays() {
+  const currentDateString = getCurrentDateString();
+  return historyState.days
+    .slice()
+    .sort((a, b) => {
+      const aIsToday = a.date === currentDateString;
+      const bIsToday = b.date === currentDateString;
+      if (aIsToday && !bIsToday) return -1;
+      if (!aIsToday && bIsToday) return 1;
+      return (b.timestamp ?? 0) - (a.timestamp ?? 0);
+    });
+}
+
+function visibleDayCount(sortedDays) {
+  const selectedIndex = sortedDays.findIndex((day) => day.date === historyState.selectedDayId);
+  const needed = selectedIndex >= 0 ? selectedIndex + 1 : DAY_WINDOW;
+  const requested = Math.max(historyState.renderedDayCount || DAY_WINDOW, needed, DAY_WINDOW);
+  return Math.min(sortedDays.length, requested);
+}
+
 function renderDaySelector() {
+  const scrollLeft = daySelectorList.scrollLeft;
   daySelectorList.innerHTML = '';
 
   if (historyState.isFetchingDays) {
@@ -753,18 +787,10 @@ function renderDaySelector() {
     return;
   }
 
-  const currentDateString = getCurrentDateString();
-  const sortedDays = historyState.days
-    .slice()
-    .sort((a, b) => {
-      const aIsToday = a.date === currentDateString;
-      const bIsToday = b.date === currentDateString;
-      if (aIsToday && !bIsToday) return -1;
-      if (!aIsToday && bIsToday) return 1;
-      return (b.timestamp ?? 0) - (a.timestamp ?? 0);
-    });
+  const sortedDays = sortedHistoryDays();
+  historyState.renderedDayCount = visibleDayCount(sortedDays);
 
-  sortedDays.forEach((day) => {
+  sortedDays.slice(0, historyState.renderedDayCount).forEach((day) => {
     const date = day.date;
     const card = document.createElement('button');
     card.type = 'button';
@@ -812,6 +838,10 @@ function renderDaySelector() {
 
     daySelectorList.append(card);
   });
+
+  if (scrollLeft > 0) {
+    daySelectorList.scrollLeft = scrollLeft;
+  }
 
   updateSelectionUI();
   scheduleNavStateUpdate();
@@ -1118,7 +1148,8 @@ async function loadAvailableDays() {
   try {
     const response = await callHistoryApi('/api/history/days', {
       initData: getInitDataString(),
-      timezone: USER_TIMEZONE
+      timezone: USER_TIMEZONE,
+      src: historyOpenSource()
     });
 
     const normalizedDays = Array.isArray(response?.days)
@@ -1939,6 +1970,9 @@ const navButtons = document.querySelectorAll('.day-selector__nav');
 navButtons.forEach((button) => {
   button.addEventListener('click', () => {
     const direction = button.classList.contains('day-selector__nav--next') ? 1 : -1;
+    if (direction > 0 && dayListAtEnd()) {
+      extendDayWindow();
+    }
     const scrollAmount = daySelectorList.clientWidth * 0.8;
     const maxScroll = Math.max(daySelectorList.scrollWidth - daySelectorList.clientWidth, 0);
     const current = daySelectorList.scrollLeft;
@@ -1958,8 +1992,25 @@ function scheduleNavStateUpdate() {
   });
 }
 
+function dayListAtEnd() {
+  const maxScroll = Math.max(daySelectorList.scrollWidth - daySelectorList.clientWidth, 0);
+  return maxScroll <= 1 || daySelectorList.scrollLeft >= maxScroll - 24;
+}
+
+function extendDayWindow() {
+  const total = historyState.days.length;
+  const shown = historyState.renderedDayCount || DAY_WINDOW;
+  if (shown >= total) return false;
+  historyState.renderedDayCount = Math.min(total, shown + DAY_WINDOW);
+  const scrollLeft = daySelectorList.scrollLeft;
+  renderDaySelector();
+  daySelectorList.scrollLeft = scrollLeft;
+  return true;
+}
+
 function updateNavState() {
   if (!navPrevButton || !navNextButton) return;
+  if (dayListAtEnd() && extendDayWindow()) return;
   const maxScroll = Math.max(daySelectorList.scrollWidth - daySelectorList.clientWidth, 0);
   const current = daySelectorList.scrollLeft;
   const epsilon = 1;
