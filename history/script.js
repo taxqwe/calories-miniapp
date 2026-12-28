@@ -338,12 +338,12 @@ applyStaticLocalization();
 const dayFormatter = new Intl.DateTimeFormat(CURRENT_LOCALE, {
   day: '2-digit',
   month: 'short',
-  timeZone: USER_TIMEZONE
+  timeZone: 'UTC'
 });
 
 const weekdayFormatter = new Intl.DateTimeFormat(CURRENT_LOCALE, {
   weekday: 'short',
-  timeZone: USER_TIMEZONE
+  timeZone: 'UTC'
 });
 
 function createTimeFormatter(timeZone) {
@@ -569,7 +569,7 @@ function formatSelectedDayForModal(dayId) {
   }
 
   try {
-    const date = new Date(`${dayId}T00:00:00`);
+    const date = new Date(`${dayId}T00:00:00Z`);
     const formattedDate = dayFormatter.format(date).replace('.', '');
     const weekday = capitalize(weekdayFormatter.format(date));
     return `${formattedDate}, ${weekday}`;
